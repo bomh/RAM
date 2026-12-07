@@ -168,5 +168,25 @@
 
     <script type="module" src="./js/app.js"></script>
 
+    <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyC0lNtqG2BgGt0CHTF_qdzvT9XCIySw3AI",
+    authDomain: "ram-inventory.firebaseapp.com",
+    databaseURL: "https://ram-inventory-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "ram-inventory",
+    storageBucket: "ram-inventory.firebasestorage.app",
+    messagingSenderId: "1029001711573",
+    appId: "1:1029001711573:web:5a1fc12672121e511cf75c"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+    </script>
 </body>
 </html>
