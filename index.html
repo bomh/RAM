@@ -5,17 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#101827">
     <meta name="description" content="RAM - نظام إدارة مخزون هواتف وقطع غيار الصيانة">
-
     <title>RAM | إدارة المخزون</title>
-
     <link rel="manifest" href="./manifest.json">
     <link rel="stylesheet" href="./css/style.css">
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-
 <body>
 
     <!-- شاشة تسجيل الدخول -->
@@ -24,16 +20,13 @@
             <div class="brand-logo auth-logo">R</div>
             <h1>RAM</h1>
             <p>نظام إدارة مخزون هواتف التقطيع وقطع الغيار</p>
-            <button id="loginBtn" class="login-btn">
-                تسجيل الدخول بحساب Google
-            </button>
+            <button id="loginBtn" class="login-btn">تسجيل الدخول بحساب Google</button>
             <p id="loginStatus" class="login-status"></p>
         </div>
     </section>
 
-    <!-- واجهة التطبيق الرئيسية (تظهر بعد الدخول) -->
+    <!-- واجهة التطبيق الرئيسية -->
     <div id="app" hidden>
-
         <header class="top-header">
             <div class="brand">
                 <div class="brand-logo">R</div>
@@ -42,7 +35,6 @@
                     <span>إدارة مخزون الصيانة</span>
                 </div>
             </div>
-
             <div class="header-actions">
                 <button id="themeToggle" class="icon-button" aria-label="تغيير المظهر">☀️</button>
                 <button id="logoutBtn" class="icon-button" aria-label="تسجيل الخروج">🚪</button>
@@ -51,124 +43,221 @@
 
         <main class="main-content">
 
-            <section class="welcome-section">
-                <div>
+            <!-- 1. الصفحة الرئيسية -->
+            <div id="page-home" class="page-view">
+                <section class="welcome-section">
                     <p id="welcomeUser" class="welcome-label">مرحباً بك في</p>
                     <h2>نظام RAM للمخزون</h2>
-                    <p class="welcome-description">
-                        إدارة هواتف التشليح وقطع الغيار بسهولة.
-                    </p>
+                    <p class="welcome-description">إدارة هواتف التشليح وقطع الغيار بسهولة ومزامنة لحظية.</p>
+                </section>
+
+                <section class="stats-grid">
+                    <article class="stat-card">
+                        <span class="stat-icon">📱</span>
+                        <p>إجمالي الهواتف</p>
+                        <strong id="totalPhones">0</strong>
+                    </article>
+                    <article class="stat-card">
+                        <span class="stat-icon">🔧</span>
+                        <p>القطع السليمة المتوفرة</p>
+                        <strong id="totalParts">0</strong>
+                    </article>
+                    <article class="stat-card">
+                        <span class="stat-icon">💰</span>
+                        <p>المبيعات اليوم</p>
+                        <strong id="todaySales">0</strong>
+                    </article>
+                    <article class="stat-card">
+                        <span class="stat-icon">📦</span>
+                        <p>العلب والأدراج</p>
+                        <strong id="totalBoxes">0</strong>
+                    </article>
+                </section>
+
+                <section class="section-card">
+                    <div class="section-heading">
+                        <h3>الوصول السريع</h3>
+                        <button class="btn-primary btn-sm" data-page="add-phone">+ إضافة هاتف</button>
+                    </div>
+                    <div class="quick-actions">
+                        <button class="action-button" data-page="phones"><span>📱</span><strong>الهواتف</strong></button>
+                        <button class="action-button" data-page="parts"><span>🔧</span><strong>قطع الغيار</strong></button>
+                        <button class="action-button" data-page="boxes"><span>🗄️</span><strong>خريطة العلب</strong></button>
+                        <button class="action-button" data-page="sales"><span>💵</span><strong>المبيعات</strong></button>
+                        <button class="action-button" data-page="search"><span>🔍</span><strong>البحث</strong></button>
+                        <button class="action-button" data-page="settings"><span>⚙️</span><strong>الإعدادات</strong></button>
+                    </div>
+                </section>
+
+                <section class="section-card">
+                    <div class="section-heading">
+                        <h3>آخر الحركات</h3>
+                        <span class="live-badge">● مباشر</span>
+                    </div>
+                    <div id="recentActivity" class="logs-list"></div>
+                </section>
+            </div>
+
+            <!-- 2. صفحة قائمة الهواتف -->
+            <div id="page-phones" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>📱 هواتف التقطيع</h2>
+                    <button class="btn-primary" data-page="add-phone">+ إضافة هاتف</button>
                 </div>
-            </section>
+                <div id="phonesList" class="cards-list"></div>
+            </div>
 
-            <section class="stats-grid">
-                <article class="stat-card">
-                    <span class="stat-icon">📱</span>
-                    <p>إجمالي الهواتف</p>
-                    <strong id="totalPhones">0</strong>
-                </article>
-
-                <article class="stat-card">
-                    <span class="stat-icon">🔧</span>
-                    <p>القطع المتوفرة</p>
-                    <strong id="totalParts">0</strong>
-                </article>
-
-                <article class="stat-card">
-                    <span class="stat-icon">💰</span>
-                    <p>المبيعات اليوم</p>
-                    <strong id="todaySales">0</strong>
-                </article>
-
-                <article class="stat-card">
-                    <span class="stat-icon">📦</span>
-                    <p>العلب والأدراج</p>
-                    <strong id="totalBoxes">0</strong>
-                </article>
-            </section>
-
-            <section class="section-card">
-                <div class="section-heading">
-                    <h3>الوصول السريع</h3>
-                    <span>RAM</span>
-                </div>
-
-                <div class="quick-actions">
-                    <button class="action-button" data-page="phones">
-                        <span>📱</span>
-                        <strong>الهواتف</strong>
-                    </button>
-
-                    <button class="action-button" data-page="parts">
-                        <span>🔧</span>
-                        <strong>قطع الغيار</strong>
-                    </button>
-
-                    <button class="action-button" data-page="boxes">
-                        <span>🗄️</span>
-                        <strong>خريطة العلب</strong>
-                    </button>
-
-                    <button class="action-button" data-page="sales">
-                        <span>💵</span>
-                        <strong>المبيعات</strong>
-                    </button>
-
-                    <button class="action-button" data-page="search">
-                        <span>🔍</span>
-                        <strong>البحث</strong>
-                    </button>
-
-                    <button class="action-button" data-page="reports">
-                        <span>📊</span>
-                        <strong>التقارير</strong>
-                    </button>
-                </div>
-            </section>
-
-            <section class="section-card">
-                <div class="section-heading">
-                    <h3>آخر الحركات</h3>
-                    <span class="live-badge">● مباشر</span>
+            <!-- 3. صفحة إضافة هاتف جديد -->
+            <div id="page-add-phone" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>➕ إضافة هاتف جديد</h2>
+                    <button class="btn-secondary btn-sm" data-page="phones">رجوع</button>
                 </div>
 
-                <div id="recentActivity" class="empty-state">
-                    <span>📋</span>
-                    <p>لا توجد حركات مسجلة حتى الآن.</p>
+                <form id="addPhoneForm" class="section-card form-stack">
+                    <div class="form-group">
+                        <label>اسم وموديل الهاتف *</label>
+                        <input type="text" id="phoneModel" placeholder="مثال: Samsung A52 أو iPhone 11" required>
+                    </div>
+
+                    <div class="image-tools">
+                        <button type="button" id="autoFetchImgBtn" class="btn-secondary btn-sm">🌐 جلب الصورة تلقائياً</button>
+                        <button type="button" id="googleImgBtn" class="btn-secondary btn-sm">🔍 بحث في جوجل</button>
+                        <label class="btn-secondary btn-sm file-btn">
+                            📷 تصوير / معرض
+                            <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+                        </label>
+                    </div>
+
+                    <div id="imgPreviewWrap" class="img-preview-wrap" hidden>
+                        <img id="phoneImgPreview" src="" alt="صورة الهاتف">
+                        <button type="button" id="removeImgBtn" class="btn-danger btn-xs">✕ إزالة</button>
+                    </div>
+                    <p id="imgFetchStatus" class="helper-text"></p>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>رمز العلبة / الدرج *</label>
+                            <input type="text" id="boxPrefix" value="B1" placeholder="B1" required>
+                        </div>
+                        <div class="form-group">
+                            <label>الكود التلقائي للجهاز *</label>
+                            <input type="text" id="boxCode" readonly required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>موديلات متوافقة / ملاحظات (اختياري)</label>
+                        <input type="text" id="phoneNotes" placeholder="مثال: الشاشة تركب على A52s، بوردة مقفولة...">
+                    </div>
+
+                    <div class="section-heading" style="margin-top:8px;">
+                        <h3>القطع المتوفرة في الهاتف</h3>
+                        <button type="button" id="addCustomPartBtn" class="btn-secondary btn-xs">+ قطعة جديدة</button>
+                    </div>
+
+                    <div id="draftPartsGrid" class="parts-editor-grid"></div>
+
+                    <button type="submit" id="savePhoneBtn" class="login-btn">💾 حفظ الهاتف في المخزون</button>
+                </form>
+            </div>
+
+            <!-- 4. صفحة قطع الغيار السليمة -->
+            <div id="page-parts" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>🔧 القطع السليمة المتوفرة</h2>
                 </div>
-            </section>
+                <div id="partsFilterChips" class="chips-bar"></div>
+                <div id="availablePartsList" class="cards-list"></div>
+            </div>
+
+            <!-- 5. صفحة خريطة العلب -->
+            <div id="page-boxes" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>🗄️ خريطة العلب والأدراج</h2>
+                </div>
+                <div id="boxesList" class="cards-list"></div>
+            </div>
+
+            <!-- 6. صفحة البحث الذكي -->
+            <div id="page-search" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>🔍 البحث الذكي</h2>
+                </div>
+                <div class="section-card form-stack">
+                    <input type="search" id="smartSearchInput" placeholder="ابحث باسم الهاتف، القطعة (شاشة A52)، أو كود العلبة...">
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="onlyAvailableCheck" checked>
+                        <span>إظهار القطع السليمة المتوفرة فقط</span>
+                    </label>
+                </div>
+                <div id="searchResults" class="cards-list"></div>
+            </div>
+
+            <!-- 7. صفحة المبيعات وسجل الحركات -->
+            <div id="page-sales" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>💵 المبيعات وسجل الحركات</h2>
+                </div>
+                <div class="stats-grid">
+                    <article class="stat-card">
+                        <span class="stat-icon">🧾</span>
+                        <p>إجمالي عمليات البيع</p>
+                        <strong id="salesCountTotal">0</strong>
+                    </article>
+                    <article class="stat-card">
+                        <span class="stat-icon">💰</span>
+                        <p>إجمالي قيمة المبيعات</p>
+                        <strong id="salesSumTotal">0</strong>
+                    </article>
+                </div>
+                <section class="section-card">
+                    <div class="section-heading">
+                        <h3>السجل الكامل</h3>
+                        <span class="live-badge">● مباشر</span>
+                    </div>
+                    <div id="allLogsList" class="logs-list"></div>
+                </section>
+            </div>
+
+            <!-- 8. صفحة الإعدادات والنسخ الاحتياطي -->
+            <div id="page-settings" class="page-view" hidden>
+                <div class="page-header">
+                    <h2>⚙️ الإعدادات</h2>
+                </div>
+                <section class="section-card form-stack">
+                    <p id="userEmailLabel" class="helper-text"></p>
+                    <button id="addGlobalPartSettingsBtn" class="btn-secondary">➕ إضافة قطعة جديدة لقائمة المحل العامة</button>
+                    <button id="exportJsonBtn" class="btn-secondary">📥 تصدير نسخة احتياطية (JSON)</button>
+                    <button id="exportCsvBtn" class="btn-secondary">📊 تصدير جدول للمخزون (Excel / CSV)</button>
+                    <button id="settingsLogoutBtn" class="btn-danger">🚪 تسجيل الخروج</button>
+                </section>
+            </div>
 
         </main>
 
+        <!-- شريط التنقل السفلي -->
         <nav class="bottom-nav">
-            <button class="nav-item active" data-page="home">
-                <span>⌂</span>
-                <small>الرئيسية</small>
-            </button>
-
-            <button class="nav-item" data-page="phones">
-                <span>📱</span>
-                <small>الهواتف</small>
-            </button>
-
-            <button class="nav-item" data-page="parts">
-                <span>🔧</span>
-                <small>القطع</small>
-            </button>
-
-            <button class="nav-item" data-page="search">
-                <span>⌕</span>
-                <small>البحث</small>
-            </button>
-
-            <button class="nav-item" data-page="settings">
-                <span>⚙</span>
-                <small>الإعدادات</small>
-            </button>
+            <button class="nav-item active" data-page="home"><span>⌂</span><small>الرئيسية</small></button>
+            <button class="nav-item" data-page="phones"><span>📱</span><small>الهواتف</small></button>
+            <button class="nav-item" data-page="parts"><span>🔧</span><small>القطع</small></button>
+            <button class="nav-item" data-page="search"><span>⌕</span><small>البحث</small></button>
+            <button class="nav-item" data-page="settings"><span>⚙</span><small>الإعدادات</small></button>
         </nav>
+    </div>
 
+    <!-- نافذة تفاصيل الهاتف وتعديل/بيع القطع -->
+    <div id="deviceModal" class="modal-overlay" hidden>
+        <div class="modal-sheet">
+            <div class="modal-header">
+                <h3 id="modalDeviceTitle">تفاصيل الهاتف</h3>
+                <button id="closeModalBtn" class="icon-button">✕</button>
+            </div>
+            <div id="modalDeviceBody" class="modal-body"></div>
+        </div>
     </div>
 
     <script type="module" src="./js/app.js"></script>
 </body>
 </html>
+
