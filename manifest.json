@@ -1,0 +1,21 @@
+{
+  "name": "RAM | إدارة مخزون الصيانة",
+  "short_name": "RAM",
+  "description": "نظام إدارة مخزون هواتف التقطيع وقطع الغيار",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#101827",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
