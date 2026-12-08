@@ -807,3 +807,35 @@ function downloadFile(blob, filename) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+// ==================== 9. تشغيل PWA وتثبيت التطبيق ====================
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .catch((err) => console.error("SW registration failed:", err));
+  });
+}
+
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+
+  // إظهار زر التثبيت داخل صفحة الإعدادات تلقائياً
+  if (!$("installPwaBtn")) {
+    const btn = document.createElement("button");
+    btn.id = "installPwaBtn";
+    btn.className = "login-btn";
+    btn.textContent = "📲 تثبيت تطبيق RAM على الهاتف";
+    btn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === "accepted") btn.remove();
+      deferredPrompt = null;
+    });
+    const settingsCard = document.querySelector("#page-settings .section-card");
+    if (settingsCard) settingsCard.prepend(btn);
+  }
+});
+
