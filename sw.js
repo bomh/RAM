@@ -1,4 +1,4 @@
-const CACHE_NAME = "ram-pwa-v1";
+const CACHE_NAME = "ram-pwa-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
