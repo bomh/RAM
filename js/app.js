@@ -1,6 +1,11 @@
 import { auth, googleProvider } from "./firebase-config.js";
 import {
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  updateProfile,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -27,6 +32,7 @@ import {
 // حالة التطبيق العامة
 const state = {
   user: null,
+  authMode: "login", // "login" أو "register"
   devices: [],
   customParts: [],
   logs: [],
@@ -56,6 +62,171 @@ function isToday(ts) {
   const now = new Date();
   return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
 }
+
+function setAuthStatus(msg, isSuccess = false) {
+  const el = $("loginStatus");
+  el.textContent = msg;
+  el.classList.toggle("success", isSuccess);
+}
+
+function translateAuthError(code) {
+  const map = {
+    "auth/invalid-credential": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "auth/wrong-password": "كلمة المرور غير صحيحة.",
+    "auth/user-not-found": "لا يوجد حساب مسجل بهذا البريد الإلكتروني.",
+    "auth/email-already-in-use": "هذا البريد الإلكتروني مسجل مسبقاً، جرّب تسجيل الدخول.",
+    "auth/weak-password": "كلمة المرور ضعيفة، يجب أن تكون 6 أحرف على الأقل.",
+    "auth/invalid-email": "صيغة البريد الإلكتروني غير صحيحة.",
+    "auth/too-many-requests": "محاولات كثيرة متتالية، انتظر قليلاً ثم أعد المحاولة."
+  };
+  return map[code] || "حدث خطأ غير متوقع، حاول مرة أخرى.";
+}
+
+// ==================== 1. تسجيل الدخول والمظهر ====================
+function switchAuthTab(mode) {
+  state.authMode = mode;
+  $("tabLogin").classList.toggle("active", mode === "login");
+  $("tabRegister").classList.toggle("active", mode === "register");
+  $("registerNameGroup").hidden = mode === "login";
+  $("forgotPassBtn").hidden = mode === "register";
+  $("emailSubmitBtn").textContent = mode === "login" ? "تسجيل الدخول" : "إنشاء حساب وإرسال رابط التحقق";
+  setAuthStatus("");
+}
+
+$("tabLogin").addEventListener("click", () => switchAuthTab("login"));
+$("tabRegister").addEventListener("click", () => switchAuthTab("register"));
+
+// الدخول أو إنشاء حساب بالبريد وكلمة المرور
+$("emailAuthForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  const name = $("authName").value.trim();
+  const submitBtn = $("emailSubmitBtn");
+
+  submitBtn.disabled = true;
+  setAuthStatus("جارٍ المعالجة...");
+
+  try {
+    if (state.authMode === "register") {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (name) {
+        await updateProfile(cred.user, { displayName: name });
+      }
+      await sendEmailVerification(cred.user);
+      setAuthStatus("تم إنشاء الحساب وإرسال رابط التحقق إلى بريدك ✓", true);
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+      setAuthStatus("");
+    }
+  } catch (error) {
+    setAuthStatus(translateAuthError(error.code));
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+// نسيت كلمة المرور
+$("forgotPassBtn").addEventListener("click", async () => {
+  const email = $("authEmail").value.trim();
+  if (!email) {
+    return setAuthStatus("اكتب بريدك الإلكتروني في الخانة أولاً لإرسال رابط استعادة كلمة المرور.");
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    setAuthStatus("تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني ✓", true);
+  } catch (error) {
+    setAuthStatus(translateAuthError(error.code));
+  }
+});
+
+// الدخول الفرعي بحساب Google
+$("loginBtn").addEventListener("click", async () => {
+  setAuthStatus("جارٍ الاتصال بحساب Google...");
+  try {
+    await signInWithPopup(auth, googleProvider);
+    setAuthStatus("");
+  } catch (error) {
+    setAuthStatus(translateAuthError(error.code));
+  }
+});
+
+// أزرار شاشة التحقق من البريد
+$("checkVerifyBtn").addEventListener("click", async () => {
+  if (!auth.currentUser) return;
+  setAuthStatus("جارٍ التحقق من حالة التفعيل...");
+  await auth.currentUser.reload();
+  if (auth.currentUser.emailVerified) {
+    setAuthStatus("");
+    enterApp(auth.currentUser);
+  } else {
+    setAuthStatus("لم يتم التفعيل بعد. افتح بريدك (وتأكد من مجلد الرسائل غير المرغوب فيها Spam) واضغط الرابط.");
+  }
+});
+
+$("resendVerifyBtn").addEventListener("click", async () => {
+  if (!auth.currentUser) return;
+  try {
+    await sendEmailVerification(auth.currentUser);
+    setAuthStatus("تمت إعادة إرسال رابط التحقق إلى بريدك ✓", true);
+  } catch (error) {
+    setAuthStatus(translateAuthError(error.code));
+  }
+});
+
+const handleLogout = async () => {
+  unsubscribers.forEach((unsub) => unsub());
+  unsubscribers = [];
+  await signOut(auth);
+};
+
+$("logoutBtn").addEventListener("click", handleLogout);
+$("settingsLogoutBtn").addEventListener("click", handleLogout);
+$("verifyLogoutBtn").addEventListener("click", handleLogout);
+
+// الوضع الليلي والنهاري
+const savedTheme = localStorage.getItem("ram_theme") || "dark";
+document.documentElement.setAttribute("data-theme", savedTheme);
+$("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+
+$("themeToggle").addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("ram_theme", next);
+  $("themeToggle").textContent = next === "dark" ? "☀️" : "🌙";
+});
+
+function enterApp(user) {
+  $("authScreen").hidden = true;
+  $("app").hidden = false;
+  $("welcomeUser").textContent = `مرحباً ${user.displayName || "بك"} في`;
+  $("userEmailLabel").textContent = `الحساب النشط: ${user.email}`;
+  startRealtimeSync();
+}
+
+onAuthStateChanged(auth, (user) => {
+  state.user = user;
+  if (!user) {
+    $("authScreen").hidden = false;
+    $("authFormContainer").hidden = false;
+    $("verifyEmailBox").hidden = true;
+    $("app").hidden = true;
+    return;
+  }
+
+  // التحقق من تفعيل البريد الإلكتروني (حسابات Google مفعلة تلقائياً)
+  if (!user.emailVerified) {
+    $("authScreen").hidden = false;
+    $("authFormContainer").hidden = true;
+    $("verifyEmailBox").hidden = false;
+    $("verifyEmailAddr").textContent = user.email;
+    $("app").hidden = true;
+    return;
+  }
+
+  enterApp(user);
+});
+
 
 // ==================== 1. تسجيل الدخول والمظهر ====================
 $("loginBtn").addEventListener("click", async () => {
