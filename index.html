@@ -312,22 +312,20 @@
             </div>
             <div id="modalDeviceBody" class="modal-body"></div>
         </div>
-    </div>
-
         <script type="module">
-      window.addEventListener("error", (e) => {
-        const box = document.getElementById("loginStatus");
-        if (box) box.textContent = "خطأ تشغيل: " + e.message;
-      });
-      import("./js/app.js").catch((err) => {
-        const box = document.getElementById("loginStatus");
-        if (box) {
-          box.style.direction = "ltr";
-          box.textContent = "ERR: " + (err.message || err);
-        }
-      });
+      const box = document.getElementById("loginStatus");
+      if (box) box.textContent = "⏳ جارٍ تحميل ملفات RAM...";
+      import("./js/app.js?v=4")
+        .then(() => {
+          if (box && box.textContent.includes("جارٍ تحميل")) box.textContent = "";
+        })
+        .catch((err) => {
+          if (box) {
+            box.style.direction = "ltr";
+            box.textContent = "ERR: " + (err.message || err);
+          }
+        });
     </script>
-
 </body>
 </html>
 
