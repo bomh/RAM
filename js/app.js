@@ -20,6 +20,12 @@ import {
 } from "./parts-catalog.js";
 
 import {
+  getUserShopProfile,
+  createShop,
+  joinShop,
+  listenToShop,
+  removeShopMember,
+  leaveCurrentShop,
   listenToDevices,
   listenToCustomParts,
   listenToLogs,
@@ -31,6 +37,8 @@ import {
 
 const state = {
   user: null,
+  shopId: null,
+  shop: null,
   authMode: "login",
   devices: [],
   customParts: [],
@@ -47,6 +55,10 @@ let unsubscribers = [];
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (str = "") =>
   String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+function isOwner() {
+  return Boolean(state.shop && state.user && state.shop.ownerId === state.user.uid);
+}
 
 function formatTime(ts) {
   if (!ts || !ts.toDate) return "الآن";
@@ -67,6 +79,13 @@ function setAuthStatus(msg, isSuccess = false) {
   el.classList.toggle("success", isSuccess);
 }
 
+function setShopStatus(msg, isSuccess = false) {
+  const el = $("shopStatus");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle("success", isSuccess);
+}
+
 function translateAuthError(code) {
   const map = {
     "auth/invalid-credential": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
@@ -78,6 +97,11 @@ function translateAuthError(code) {
     "auth/too-many-requests": "محاولات كثيرة متتالية، انتظر قليلاً ثم أعد المحاولة."
   };
   return map[code] || "حدث خطأ غير متوقع، حاول مرة أخرى.";
+}
+
+function stopSync() {
+  unsubscribers.forEach((u) => u());
+  unsubscribers = [];
 }
 
 // ==================== 1. تسجيل الدخول والمظهر ====================
@@ -150,7 +174,7 @@ $("checkVerifyBtn")?.addEventListener("click", async () => {
   await auth.currentUser.reload();
   if (auth.currentUser.emailVerified) {
     setAuthStatus("");
-    enterApp(auth.currentUser);
+    await routeSignedInUser(auth.currentUser);
   } else {
     setAuthStatus("لم يتم التفعيل بعد. افتح بريدك (وتأكد من مجلد Spam) واضغط الرابط.");
   }
@@ -167,14 +191,16 @@ $("resendVerifyBtn")?.addEventListener("click", async () => {
 });
 
 const handleLogout = async () => {
-  unsubscribers.forEach((unsub) => unsub());
-  unsubscribers = [];
+  stopSync();
+  state.shopId = null;
+  state.shop = null;
   await signOut(auth);
 };
 
 $("logoutBtn")?.addEventListener("click", handleLogout);
 $("settingsLogoutBtn")?.addEventListener("click", handleLogout);
 $("verifyLogoutBtn")?.addEventListener("click", handleLogout);
+$("shopLogoutBtn")?.addEventListener("click", handleLogout);
 
 const savedTheme = localStorage.getItem("ram_theme") || "dark";
 document.documentElement.setAttribute("data-theme", savedTheme);
@@ -187,18 +213,100 @@ $("themeToggle")?.addEventListener("click", () => {
   $("themeToggle").textContent = next === "dark" ? "☀️" : "🌙";
 });
 
-function enterApp(user) {
+// ==================== 2. بوابة المحل (إنشاء / انضمام) ====================
+function showShopGateway(msg = "") {
+  stopSync();
+  state.shopId = null;
+  state.shop = null;
   $("authScreen").hidden = true;
+  $("app").hidden = true;
+  $("shopScreen").hidden = false;
+  setShopStatus(msg);
+}
+
+$("tabCreateShop")?.addEventListener("click", () => {
+  $("tabCreateShop").classList.add("active");
+  $("tabJoinShop").classList.remove("active");
+  $("createShopForm").hidden = false;
+  $("joinShopForm").hidden = true;
+  setShopStatus("");
+});
+
+$("tabJoinShop")?.addEventListener("click", () => {
+  $("tabJoinShop").classList.add("active");
+  $("tabCreateShop").classList.remove("active");
+  $("joinShopForm").hidden = false;
+  $("createShopForm").hidden = true;
+  setShopStatus("");
+});
+
+$("createShopForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("newShopName").value.trim();
+  if (!name) return;
+  const btn = $("createShopBtn");
+  btn.disabled = true;
+  setShopStatus("جارٍ إنشاء مساحة المحل...");
+
+  try {
+    const shop = await createShop(name, state.user);
+    $("newShopName").value = "";
+    enterShopApp(state.user, shop.id);
+  } catch (err) {
+    setShopStatus("تعذر إنشاء المحل: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("joinShopForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const code = $("joinShopCode").value.trim();
+  if (!code) return;
+  const btn = $("joinShopBtn");
+  btn.disabled = true;
+  setShopStatus("جارٍ التحقق من كود الدعوة...");
+
+  try {
+    const shop = await joinShop(code, state.user);
+    $("joinShopCode").value = "";
+    enterShopApp(state.user, shop.id);
+  } catch (err) {
+    setShopStatus(err.message || "تعذر الانضمام للمحل.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function routeSignedInUser(user) {
+  try {
+    const profile = await getUserShopProfile(user.uid);
+    if (profile && profile.shopId) {
+      enterShopApp(user, profile.shopId);
+    } else {
+      showShopGateway();
+    }
+  } catch (err) {
+    showShopGateway("تعذر تحميل بيانات المحل: " + err.message);
+  }
+}
+
+function enterShopApp(user, shopId) {
+  state.shopId = shopId;
+  $("authScreen").hidden = true;
+  $("shopScreen").hidden = true;
   $("app").hidden = false;
   $("welcomeUser").textContent = `مرحباً ${user.displayName || "بك"} في`;
   $("userEmailLabel").textContent = `الحساب النشط: ${user.email}`;
-  startRealtimeSync();
+  startRealtimeSync(shopId);
 }
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   state.user = user;
   if (!user) {
+    stopSync();
     $("authScreen").hidden = false;
+    $("shopScreen").hidden = true;
     if ($("authFormContainer")) $("authFormContainer").hidden = false;
     if ($("verifyEmailBox")) $("verifyEmailBox").hidden = true;
     $("app").hidden = true;
@@ -206,7 +314,9 @@ onAuthStateChanged(auth, (user) => {
   }
 
   if (!user.emailVerified) {
+    stopSync();
     $("authScreen").hidden = false;
+    $("shopScreen").hidden = true;
     if ($("authFormContainer")) $("authFormContainer").hidden = true;
     if ($("verifyEmailBox")) $("verifyEmailBox").hidden = false;
     if ($("verifyEmailAddr")) $("verifyEmailAddr").textContent = user.email;
@@ -214,23 +324,31 @@ onAuthStateChanged(auth, (user) => {
     return;
   }
 
-  enterApp(user);
+  await routeSignedInUser(user);
 });
 
-// ==================== 2. المزامنة اللحظية مع Firestore ====================
-function startRealtimeSync() {
-  unsubscribers.forEach((u) => u());
+// ==================== 3. المزامنة اللحظية المعزولة للمحل ====================
+function startRealtimeSync(shopId) {
+  stopSync();
   unsubscribers = [
-    listenToDevices((devices) => {
+    listenToShop(shopId, (shop) => {
+      if (!shop || !(shop.memberIds || []).includes(state.user.uid)) {
+        showShopGateway("تمت إزالتك من هذا المحل أو لم يعد موجوداً. يمكنك الانضمام لمحل آخر.");
+        return;
+      }
+      state.shop = shop;
+      renderShopHeaderAndTeam();
+    }),
+    listenToDevices(shopId, (devices) => {
       state.devices = devices;
       renderAll();
       if (state.activeDeviceId) openDeviceModal(state.activeDeviceId);
     }),
-    listenToCustomParts((parts) => {
+    listenToCustomParts(shopId, (parts) => {
       state.customParts = parts;
       if (state.currentPage === "add-phone") renderDraftParts();
     }),
-    listenToLogs((logs) => {
+    listenToLogs(shopId, (logs) => {
       state.logs = logs;
       renderDashboard();
       renderSalesPage();
@@ -238,7 +356,62 @@ function startRealtimeSync() {
   ];
 }
 
-// ==================== 3. التنقل بين الصفحات ====================
+function renderShopHeaderAndTeam() {
+  if (!state.shop) return;
+  const shopName = state.shop.name || "محل الصيانة";
+  $("shopNameSubtitle").textContent = shopName;
+  $("welcomeShopTitle").textContent = shopName;
+  $("settingsShopName").textContent = `🏪 ${shopName}`;
+  $("settingsShopCode").textContent = state.shop.code || state.shopId;
+  $("settingsUserRole").textContent = isOwner() ? "مدير المحل" : "عضو فريق";
+
+  const membersObj = state.shop.members || {};
+  const entries = Object.entries(membersObj);
+  $("teamCountBadge").textContent = `${entries.length} عضو`;
+
+  $("teamMembersList").innerHTML = entries
+    .map(([uid, m]) => {
+      const roleLabel = uid === state.shop.ownerId ? "👑 مدير" : "🔧 فني";
+      const canKick = isOwner() && uid !== state.user.uid;
+      return `
+        <div class="member-row">
+          <div class="member-info">
+            <strong>${escapeHtml(m.name || "عضو")} (${roleLabel})</strong>
+            <small>${escapeHtml(m.email || "")}</small>
+          </div>
+          ${canKick ? `<button type="button" class="btn-danger btn-xs" data-kick-uid="${uid}">طرد</button>` : ""}
+        </div>`;
+    })
+    .join("");
+}
+
+$("copyInviteCodeBtn")?.addEventListener("click", async () => {
+  const code = state.shop?.code || state.shopId;
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    alert(`تم نسخ كود الدعوة: ${code}\nأرسله لزملائك لينضموا لمخزون المحل.`);
+  } catch {
+    prompt("انسخ كود الدعوة التالي:", code);
+  }
+});
+
+$("teamMembersList")?.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-kick-uid]");
+  if (!btn || !isOwner()) return;
+  const targetUid = btn.dataset.kickUid;
+  if (confirm("هل أنت متأكد من إزالة هذا العضو من المحل؟")) {
+    await removeShopMember(state.shopId, targetUid);
+  }
+});
+
+$("leaveShopBtn")?.addEventListener("click", async () => {
+  if (!confirm("هل تريد مغادرة المحل الحالي للانضمام إلى محل آخر أو إنشاء محل جديد؟")) return;
+  await leaveCurrentShop(state.user.uid);
+  showShopGateway();
+});
+
+// ==================== 4. التنقل بين الصفحات ====================
 function navigateTo(page) {
   state.currentPage = page;
   document.querySelectorAll(".page-view").forEach((v) => (v.hidden = true));
@@ -259,7 +432,7 @@ document.addEventListener("click", (e) => {
   if (navTarget) navigateTo(navTarget.dataset.page);
 });
 
-// ==================== 4. لوحة التحكم ====================
+// ==================== 5. لوحة التحكم ====================
 function renderAll() {
   renderDashboard();
   renderPhonesList();
@@ -305,7 +478,7 @@ function renderDashboard() {
     .join("");
 }
 
-// ==================== 5. إضافة هاتف جديد ====================
+// ==================== 6. إضافة هاتف جديد ====================
 function getAllCatalogParts() {
   return [...DEFAULT_PARTS, ...state.customParts];
 }
@@ -427,7 +600,7 @@ $("addCustomPartBtn")?.addEventListener("click", async () => {
   });
   renderDraftParts();
 
-  if (saveGlobal) await addGlobalPart(name.trim(), "🔩");
+  if (saveGlobal) await addGlobalPart(state.shopId, name.trim(), "🔩");
 });
 
 $("addPhoneForm")?.addEventListener("submit", async (e) => {
@@ -438,6 +611,7 @@ $("addPhoneForm")?.addEventListener("submit", async (e) => {
 
   try {
     await addDevice(
+      state.shopId,
       {
         model: $("phoneModel").value.trim(),
         boxCode: $("boxCode").value.trim().toUpperCase(),
@@ -456,7 +630,7 @@ $("addPhoneForm")?.addEventListener("submit", async (e) => {
   }
 });
 
-// ==================== 6. قائمة الهواتف والتفاصيل والبيع ====================
+// ==================== 7. قائمة الهواتف والتفاصيل والبيع ====================
 function buildDeviceCardHtml(dev) {
   const availCount = (dev.parts || []).filter((p) => p.status === "available").length;
   const thumb = dev.image ? `<img src="${escapeHtml(dev.image)}" alt="">` : "📱";
@@ -518,7 +692,7 @@ function openDeviceModal(deviceId) {
         )
         .join("")}
     </div>
-    <button id="deleteDeviceBtn" class="btn-danger" style="width:100%;">🗑️ حذف هذا الهاتف نهائياً</button>
+    ${isOwner() ? `<button id="deleteDeviceBtn" class="btn-danger" style="width:100%;">🗑️ حذف هذا الهاتف نهائياً (للمدير فقط)</button>` : ""}
   `;
 
   $("deviceModal").hidden = false;
@@ -536,9 +710,9 @@ $("deviceModal")?.addEventListener("click", async (e) => {
   const dev = state.devices.find((d) => d.id === state.activeDeviceId);
   if (!dev) return;
 
-  if (e.target.id === "deleteDeviceBtn") {
+  if (e.target.id === "deleteDeviceBtn" && isOwner()) {
     if (confirm(`هل أنت متأكد من حذف ${dev.model} (${dev.boxCode})؟`)) {
-      await deleteDevice(dev, state.user);
+      await deleteDevice(state.shopId, dev, state.user);
       closeDeviceModal();
     }
     return;
@@ -567,10 +741,10 @@ $("deviceModal")?.addEventListener("click", async (e) => {
   }
 
   part.status = newStatus;
-  await updateDeviceParts(dev, updatedParts, { type: logType, message, partName: part.name, price }, state.user);
+  await updateDeviceParts(state.shopId, dev, updatedParts, { type: logType, message, partName: part.name, price }, state.user);
 });
 
-// ==================== 7. القطع + العلب + البحث + المبيعات ====================
+// ==================== 8. القطع + العلب + البحث + المبيعات ====================
 function renderPartsPage() {
   const catalog = getAllCatalogParts();
   $("partsFilterChips").innerHTML =
@@ -713,17 +887,17 @@ function renderSalesPage() {
     : `<div class="empty-state"><span>💵</span><p>لا توجد عمليات مسجلة بعد.</p></div>`;
 }
 
-// ==================== 8. الإعدادات والنسخ الاحتياطي ====================
+// ==================== 9. الإعدادات والنسخ الاحتياطي ====================
 $("addGlobalPartSettingsBtn")?.addEventListener("click", async () => {
   const name = prompt("اكتب اسم القطعة الجديدة لإضافتها لقائمة المحل:");
   if (!name || !name.trim()) return;
-  await addGlobalPart(name.trim(), "🔩");
+  await addGlobalPart(state.shopId, name.trim(), "🔩");
   alert("تمت إضافة القطعة للقائمة العامة بنجاح ✓");
 });
 
 $("exportJsonBtn")?.addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ devices: state.devices, logs: state.logs }, null, 2)], { type: "application/json" });
-  downloadFile(blob, `RAM-Backup-${new Date().toISOString().slice(0, 10)}.json`);
+  const blob = new Blob([JSON.stringify({ shop: state.shop, devices: state.devices, logs: state.logs }, null, 2)], { type: "application/json" });
+  downloadFile(blob, `RAM-${state.shopId}-${new Date().toISOString().slice(0, 10)}.json`);
 });
 
 $("exportCsvBtn")?.addEventListener("click", () => {
@@ -734,7 +908,7 @@ $("exportCsvBtn")?.addEventListener("click", () => {
     });
   });
   const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-  downloadFile(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `RAM-Inventory-${new Date().toISOString().slice(0, 10)}.csv`);
+  downloadFile(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `RAM-${state.shopId}-${new Date().toISOString().slice(0, 10)}.csv`);
 });
 
 function downloadFile(blob, filename) {
@@ -745,7 +919,7 @@ function downloadFile(blob, filename) {
   URL.revokeObjectURL(a.href);
 }
 
-// ==================== 9. تشغيل PWA وتثبيت التطبيق ====================
+// ==================== 10. تشغيل PWA وتثبيت التطبيق ====================
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch((err) => console.error("SW error:", err));
@@ -769,7 +943,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
       if (outcome === "accepted") btn.remove();
       deferredPrompt = null;
     });
-    const settingsCard = document.querySelector("#page-settings .section-card");
+    const settingsCard = document.querySelector("#page-settings .section-card:last-of-type");
     if (settingsCard) settingsCard.prepend(btn);
   }
 });
