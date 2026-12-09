@@ -312,29 +312,14 @@
             </div>
             <div id="modalDeviceBody" class="modal-body"></div>
         </div>
-            <script type="module">
-      const box = document.getElementById("loginStatus");
-      const files = [
-        "./js/firebase-config.js?v=5",
-        "./js/parts-catalog.js?v=5",
-        "./js/db.js?v=5",
-        "./js/app.js?v=5"
-      ];
-      (async () => {
-        for (const f of files) {
-          try {
-            if (box) box.textContent = "⏳ فحص: " + f;
-            await import(f);
-          } catch (err) {
-            if (box) {
-              box.style.direction = "ltr";
-              box.textContent = `ERR in ${f}: ${err.message || err}`;
-            }
-            return;
-          }
+                <script type="module">
+      import("./js/app.js").catch((err) => {
+        const box = document.getElementById("loginStatus");
+        if (box) {
+          box.style.direction = "ltr";
+          box.textContent = "ERR: " + (err.message || err);
         }
-        if (box && box.textContent.includes("فحص:")) box.textContent = "";
-      })();
+      });
     </script>
 </body>
 </html>
