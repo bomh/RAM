@@ -7,7 +7,7 @@
     <meta name="description" content="RAM - نظام إدارة مخزون هواتف وقطع غيار الصيانة">
     <title>RAM | إدارة المخزون</title>
     <link rel="manifest" href="./manifest.json">
-        <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <link rel="apple-touch-icon" href="./icon.svg">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,14 +19,13 @@
 </head>
 <body>
 
-        <!-- شاشة تسجيل الدخول الاحترافية -->
+    <!-- 1. شاشة تسجيل الدخول -->
     <section id="authScreen" class="auth-screen">
         <div class="auth-card">
             <div class="brand-logo auth-logo">R</div>
             <h1>RAM</h1>
             <p class="auth-subtitle">نظام إدارة مخزون هواتف التقطيع وقطع الغيار</p>
 
-            <!-- شاشة الدخول وإنشاء الحساب -->
             <div id="authFormContainer">
                 <div class="auth-tabs">
                     <button type="button" id="tabLogin" class="auth-tab active">تسجيل الدخول</button>
@@ -50,7 +49,6 @@
                     </div>
 
                     <button type="button" id="forgotPassBtn" class="forgot-link">نسيت كلمة المرور؟</button>
-
                     <button type="submit" id="emailSubmitBtn" class="login-btn">تسجيل الدخول</button>
                 </form>
 
@@ -67,7 +65,6 @@
                 </button>
             </div>
 
-            <!-- شاشة انتظار التحقق من البريد الإلكتروني -->
             <div id="verifyEmailBox" class="verify-box" hidden>
                 <div class="verify-icon">📧</div>
                 <h3>فعّل بريدك الإلكتروني</h3>
@@ -81,15 +78,47 @@
         </div>
     </section>
 
+    <!-- 2. بوابة إنشاء محل أو الانضمام بكود دعوة -->
+    <section id="shopScreen" class="auth-screen" hidden>
+        <div class="auth-card">
+            <div class="brand-logo auth-logo">🏪</div>
+            <h1>مساحة المحل</h1>
+            <p class="auth-subtitle">أنشئ مساحة خاصة بمحلك أو انضم لفريق عمل موجود بكود الدعوة</p>
 
-    <!-- واجهة التطبيق الرئيسية -->
+            <div class="auth-tabs">
+                <button type="button" id="tabCreateShop" class="auth-tab active">إنشاء محل جديد</button>
+                <button type="button" id="tabJoinShop" class="auth-tab">الانضمام بكود</button>
+            </div>
+
+            <form id="createShopForm" class="auth-form">
+                <div class="form-group">
+                    <label>اسم محل الصيانة</label>
+                    <input type="text" id="newShopName" placeholder="مثال: مركز الصدارة لصيانة الهواتف" required>
+                </div>
+                <button type="submit" id="createShopBtn" class="login-btn">🏪 إنشاء المحل وتوليد كود الدعوة</button>
+            </form>
+
+            <form id="joinShopForm" class="auth-form" hidden>
+                <div class="form-group">
+                    <label>كود دعوة المحل</label>
+                    <input type="text" id="joinShopCode" placeholder="مثال: RAM-7K4M9" dir="ltr" style="text-transform:uppercase;" required>
+                </div>
+                <button type="submit" id="joinShopBtn" class="login-btn">🔗 الانضمام إلى المحل</button>
+            </form>
+
+            <p id="shopStatus" class="login-status"></p>
+            <button type="button" id="shopLogoutBtn" class="forgot-link" style="margin-top:12px;">تسجيل الخروج</button>
+        </div>
+    </section>
+
+    <!-- 3. واجهة التطبيق الرئيسية -->
     <div id="app" hidden>
         <header class="top-header">
             <div class="brand">
                 <div class="brand-logo">R</div>
                 <div>
                     <h1>RAM</h1>
-                    <span>إدارة مخزون الصيانة</span>
+                    <span id="shopNameSubtitle">إدارة مخزون الصيانة</span>
                 </div>
             </div>
             <div class="header-actions">
@@ -100,11 +129,11 @@
 
         <main class="main-content">
 
-            <!-- 1. الصفحة الرئيسية -->
+            <!-- الصفحة الرئيسية -->
             <div id="page-home" class="page-view">
                 <section class="welcome-section">
                     <p id="welcomeUser" class="welcome-label">مرحباً بك في</p>
-                    <h2>نظام RAM للمخزون</h2>
+                    <h2 id="welcomeShopTitle">نظام RAM للمخزون</h2>
                     <p class="welcome-description">إدارة هواتف التشليح وقطع الغيار بسهولة ومزامنة لحظية.</p>
                 </section>
 
@@ -155,7 +184,7 @@
                 </section>
             </div>
 
-            <!-- 2. صفحة قائمة الهواتف -->
+            <!-- قائمة الهواتف -->
             <div id="page-phones" class="page-view" hidden>
                 <div class="page-header">
                     <h2>📱 هواتف التقطيع</h2>
@@ -164,7 +193,7 @@
                 <div id="phonesList" class="cards-list"></div>
             </div>
 
-            <!-- 3. صفحة إضافة هاتف جديد -->
+            <!-- إضافة هاتف جديد -->
             <div id="page-add-phone" class="page-view" hidden>
                 <div class="page-header">
                     <h2>➕ إضافة هاتف جديد</h2>
@@ -219,7 +248,7 @@
                 </form>
             </div>
 
-            <!-- 4. صفحة قطع الغيار السليمة -->
+            <!-- قطع الغيار السليمة -->
             <div id="page-parts" class="page-view" hidden>
                 <div class="page-header">
                     <h2>🔧 القطع السليمة المتوفرة</h2>
@@ -228,7 +257,7 @@
                 <div id="availablePartsList" class="cards-list"></div>
             </div>
 
-            <!-- 5. صفحة خريطة العلب -->
+            <!-- خريطة العلب -->
             <div id="page-boxes" class="page-view" hidden>
                 <div class="page-header">
                     <h2>🗄️ خريطة العلب والأدراج</h2>
@@ -236,7 +265,7 @@
                 <div id="boxesList" class="cards-list"></div>
             </div>
 
-            <!-- 6. صفحة البحث الذكي -->
+            <!-- البحث الذكي -->
             <div id="page-search" class="page-view" hidden>
                 <div class="page-header">
                     <h2>🔍 البحث الذكي</h2>
@@ -251,7 +280,7 @@
                 <div id="searchResults" class="cards-list"></div>
             </div>
 
-            <!-- 7. صفحة المبيعات وسجل الحركات -->
+            <!-- المبيعات وسجل الحركات -->
             <div id="page-sales" class="page-view" hidden>
                 <div class="page-header">
                     <h2>💵 المبيعات وسجل الحركات</h2>
@@ -277,23 +306,45 @@
                 </section>
             </div>
 
-            <!-- 8. صفحة الإعدادات والنسخ الاحتياطي -->
+            <!-- الإعدادات وإدارة المحل والفريق -->
             <div id="page-settings" class="page-view" hidden>
                 <div class="page-header">
-                    <h2>⚙️ الإعدادات</h2>
+                    <h2>⚙️ الإعدادات والفريق</h2>
                 </div>
+
+                <!-- بطاقة المحل وكود الدعوة -->
+                <section class="section-card form-stack">
+                    <div class="section-heading">
+                        <h3 id="settingsShopName">🏪 المحل</h3>
+                        <span id="settingsUserRole" class="box-badge">عضو</span>
+                    </div>
+                    <div class="invite-code-box">
+                        <div>
+                            <small class="helper-text">كود دعوة الفريق للمحل:</small>
+                            <strong id="settingsShopCode" dir="ltr">---</strong>
+                        </div>
+                        <button type="button" id="copyInviteCodeBtn" class="btn-primary btn-sm">📋 نسخ الكود</button>
+                    </div>
+                    <div class="section-heading" style="margin-top:4px;">
+                        <h3>👥 أعضاء الفريق</h3>
+                        <span id="teamCountBadge" class="helper-text">0</span>
+                    </div>
+                    <div id="teamMembersList" class="logs-list"></div>
+                </section>
+
+                <!-- خيارات النظام -->
                 <section class="section-card form-stack">
                     <p id="userEmailLabel" class="helper-text"></p>
                     <button id="addGlobalPartSettingsBtn" class="btn-secondary">➕ إضافة قطعة جديدة لقائمة المحل العامة</button>
                     <button id="exportJsonBtn" class="btn-secondary">📥 تصدير نسخة احتياطية (JSON)</button>
                     <button id="exportCsvBtn" class="btn-secondary">📊 تصدير جدول للمخزون (Excel / CSV)</button>
+                    <button id="leaveShopBtn" class="btn-secondary">🔄 تبديل / مغادرة المحل الحالي</button>
                     <button id="settingsLogoutBtn" class="btn-danger">🚪 تسجيل الخروج</button>
                 </section>
             </div>
 
         </main>
 
-        <!-- شريط التنقل السفلي -->
         <nav class="bottom-nav">
             <button class="nav-item active" data-page="home"><span>⌂</span><small>الرئيسية</small></button>
             <button class="nav-item" data-page="phones"><span>📱</span><small>الهواتف</small></button>
@@ -303,7 +354,7 @@
         </nav>
     </div>
 
-    <!-- نافذة تفاصيل الهاتف وتعديل/بيع القطع -->
+    <!-- نافذة تفاصيل الهاتف -->
     <div id="deviceModal" class="modal-overlay" hidden>
         <div class="modal-sheet">
             <div class="modal-header">
@@ -312,7 +363,9 @@
             </div>
             <div id="modalDeviceBody" class="modal-body"></div>
         </div>
-                <script type="module">
+    </div>
+
+    <script type="module">
       import("./js/app.js").catch((err) => {
         const box = document.getElementById("loginStatus");
         if (box) {
@@ -323,4 +376,3 @@
     </script>
 </body>
 </html>
-
