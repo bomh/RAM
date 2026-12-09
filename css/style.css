@@ -853,4 +853,43 @@ input[type="password"] {
 .login-status.success {
   color: var(--accent);
 }
+/* ================== تنسيقات كود الدعوة وإدارة الفريق ================== */
+.invite-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-elevated);
+  border: 1px dashed var(--primary);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.invite-code-box strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 1px;
+  color: var(--primary);
+  margin-top: 2px;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--bg-elevated);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.member-info strong {
+  display: block;
+  font-size: 13px;
+}
+
+.member-info small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
 
