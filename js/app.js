@@ -501,7 +501,7 @@ function openDeviceModal(deviceId) {
           (p, idx) => `
           <div class="part-card">
             <div class="part-card-top">
-              <span class="part-name">${escapeHtml(p.icon \vert{}\vert{} "🔩")} ${escapeHtml(p.name)}</span>
+              <span class="part-name">${escapeHtml(p.icon ? p.icon : "🔩")} ${escapeHtml(p.name)}</span>
               <span class="helper-text">${PART_QUALITIES[p.quality] || ""}</span>
             </div>
             <div class="status-pills">
@@ -596,7 +596,7 @@ function renderPartsPage() {
         .map(
           ({ dev, part }) => `
           <article class="device-card" data-open-device="${dev.id}">
-            <div class="device-thumb">${escapeHtml(part.icon || "🔧")}</div>
+            <div class="device-thumb">${escapeHtml(part.icon ? part.icon : "🔧")}</div>
             <div class="device-info">
               <div class="device-title-row">
                 <h4>${escapeHtml(part.name)} — ${escapeHtml(dev.model)}</h4>
@@ -650,4 +650,126 @@ function renderSearchResults() {
   const onlyAvail = $("onlyAvailableCheck").checked;
 
   if (!q) {
-    $("searchResults
+    $("searchResults").innerHTML = `<div class="empty-state"><span>🔍</span><p>اكتب اسم الموديل أو القطعة (مثلاً: شاشة A52 أو B1)</p></div>`;
+    return;
+  }
+
+  const tokens = q.split(/\s+/);
+  const matches = [];
+
+  state.devices.forEach((dev) => {
+    const devText = `${dev.model} ${dev.boxCode} ${dev.notes || ""}`.toLowerCase();
+    const matchingParts = (dev.parts || []).filter((p) => {
+      if (onlyAvail && p.status !== "available") return false;
+      return tokens.every((t) => `${devText} ${p.name}`.toLowerCase().includes(t));
+    });
+
+    if (matchingParts.length) {
+      matches.push({ dev, parts: matchingParts });
+    } else if (!onlyAvail && tokens.every((t) => devText.includes(t))) {
+      matches.push({ dev, parts: [] });
+    }
+  });
+
+  $("searchResults").innerHTML = matches.length
+    ? matches
+        .map(
+          ({ dev, parts }) => `
+          <article class="device-card" data-open-device="${dev.id}">
+            <div class="device-thumb">${dev.image ? `<img src="${escapeHtml(dev.image)}">` : "📱"}</div>
+            <div class="device-info">
+              <div class="device-title-row">
+                <h4>${escapeHtml(dev.model)}</h4>
+                <span class="box-badge">${escapeHtml(dev.boxCode)}</span>
+              </div>
+              <p class="device-meta">${parts.length ? "المطابق: " + parts.map((p) => `${PART_STATUSES[p.status]?.icon || ""} ${p.name}`).join("، ") : "مطابق للموديل"}</p>
+            </div>
+          </article>`
+        )
+        .join("")
+    : `<div class="empty-state"><span>🔍</span><p>لا توجد نتائج مطابقة لـ "${escapeHtml(q)}".</p></div>`;
+}
+
+$("smartSearchInput")?.addEventListener("input", renderSearchResults);
+$("onlyAvailableCheck")?.addEventListener("change", renderSearchResults);
+
+function renderSalesPage() {
+  const sales = state.logs.filter((l) => l.type === "sale");
+  const totalSum = sales.reduce((acc, s) => acc + (Number(s.price) || 0), 0);
+
+  $("salesCountTotal").textContent = sales.length;
+  $("salesSumTotal").textContent = totalSum.toLocaleString("en-US");
+
+  $("allLogsList").innerHTML = state.logs.length
+    ? state.logs
+        .map(
+          (l) => `
+          <div class="log-item">
+            <span>${escapeHtml(l.message)}${l.price ? ` — <strong>${l.price}</strong>` : ""}</span>
+            <span class="log-time">${formatTime(l.createdAt)}</span>
+          </div>`
+        )
+        .join("")
+    : `<div class="empty-state"><span>💵</span><p>لا توجد عمليات مسجلة بعد.</p></div>`;
+}
+
+// ==================== 8. الإعدادات والنسخ الاحتياطي ====================
+$("addGlobalPartSettingsBtn")?.addEventListener("click", async () => {
+  const name = prompt("اكتب اسم القطعة الجديدة لإضافتها لقائمة المحل:");
+  if (!name || !name.trim()) return;
+  await addGlobalPart(name.trim(), "🔩");
+  alert("تمت إضافة القطعة للقائمة العامة بنجاح ✓");
+});
+
+$("exportJsonBtn")?.addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ devices: state.devices, logs: state.logs }, null, 2)], { type: "application/json" });
+  downloadFile(blob, `RAM-Backup-${new Date().toISOString().slice(0, 10)}.json`);
+});
+
+$("exportCsvBtn")?.addEventListener("click", () => {
+  const rows = [["الكود", "الموديل", "القطعة", "الحالة", "الجودة", "الملاحظات"]];
+  state.devices.forEach((dev) => {
+    (dev.parts || []).forEach((p) => {
+      rows.push([dev.boxCode, dev.model, p.name, PART_STATUSES[p.status]?.label || p.status, PART_QUALITIES[p.quality] || "", dev.notes || ""]);
+    });
+  });
+  const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  downloadFile(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `RAM-Inventory-${new Date().toISOString().slice(0, 10)}.csv`);
+});
+
+function downloadFile(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ==================== 9. تشغيل PWA وتثبيت التطبيق ====================
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((err) => console.error("SW error:", err));
+  });
+}
+
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+
+  if (!$("installPwaBtn")) {
+    const btn = document.createElement("button");
+    btn.id = "installPwaBtn";
+    btn.className = "login-btn";
+    btn.textContent = "📲 تثبيت تطبيق RAM على الهاتف";
+    btn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === "accepted") btn.remove();
+      deferredPrompt = null;
+    });
+    const settingsCard = document.querySelector("#page-settings .section-card");
+    if (settingsCard) settingsCard.prepend(btn);
+  }
+});
