@@ -29,10 +29,9 @@ import {
   addGlobalPart
 } from "./db.js";
 
-// حالة التطبيق العامة
 const state = {
   user: null,
-  authMode: "login", // "login" أو "register"
+  authMode: "login",
   devices: [],
   customParts: [],
   logs: [],
@@ -45,15 +44,13 @@ const state = {
 
 let unsubscribers = [];
 
-// أدوات مساعدة
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (str = "") =>
   String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
 function formatTime(ts) {
   if (!ts || !ts.toDate) return "الآن";
-  const d = ts.toDate();
-  return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  return ts.toDate().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
 }
 
 function isToday(ts) {
@@ -65,6 +62,7 @@ function isToday(ts) {
 
 function setAuthStatus(msg, isSuccess = false) {
   const el = $("loginStatus");
+  if (!el) return;
   el.textContent = msg;
   el.classList.toggle("success", isSuccess);
 }
@@ -85,23 +83,24 @@ function translateAuthError(code) {
 // ==================== 1. تسجيل الدخول والمظهر ====================
 function switchAuthTab(mode) {
   state.authMode = mode;
-  $("tabLogin").classList.toggle("active", mode === "login");
-  $("tabRegister").classList.toggle("active", mode === "register");
-  $("registerNameGroup").hidden = mode === "login";
-  $("forgotPassBtn").hidden = mode === "register";
-  $("emailSubmitBtn").textContent = mode === "login" ? "تسجيل الدخول" : "إنشاء حساب وإرسال رابط التحقق";
+  $("tabLogin")?.classList.toggle("active", mode === "login");
+  $("tabRegister")?.classList.toggle("active", mode === "register");
+  if ($("registerNameGroup")) $("registerNameGroup").hidden = mode === "login";
+  if ($("forgotPassBtn")) $("forgotPassBtn").hidden = mode === "register";
+  if ($("emailSubmitBtn")) {
+    $("emailSubmitBtn").textContent = mode === "login" ? "تسجيل الدخول" : "إنشاء حساب وإرسال رابط التحقق";
+  }
   setAuthStatus("");
 }
 
-$("tabLogin").addEventListener("click", () => switchAuthTab("login"));
-$("tabRegister").addEventListener("click", () => switchAuthTab("register"));
+$("tabLogin")?.addEventListener("click", () => switchAuthTab("login"));
+$("tabRegister")?.addEventListener("click", () => switchAuthTab("register"));
 
-// الدخول أو إنشاء حساب بالبريد وكلمة المرور
-$("emailAuthForm").addEventListener("submit", async (e) => {
+$("emailAuthForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = $("authEmail").value.trim();
   const password = $("authPassword").value;
-  const name = $("authName").value.trim();
+  const name = $("authName")?.value.trim() || "";
   const submitBtn = $("emailSubmitBtn");
 
   submitBtn.disabled = true;
@@ -110,9 +109,7 @@ $("emailAuthForm").addEventListener("submit", async (e) => {
   try {
     if (state.authMode === "register") {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      if (name) {
-        await updateProfile(cred.user, { displayName: name });
-      }
+      if (name) await updateProfile(cred.user, { displayName: name });
       await sendEmailVerification(cred.user);
       setAuthStatus("تم إنشاء الحساب وإرسال رابط التحقق إلى بريدك ✓", true);
     } else {
@@ -126,12 +123,9 @@ $("emailAuthForm").addEventListener("submit", async (e) => {
   }
 });
 
-// نسيت كلمة المرور
-$("forgotPassBtn").addEventListener("click", async () => {
+$("forgotPassBtn")?.addEventListener("click", async () => {
   const email = $("authEmail").value.trim();
-  if (!email) {
-    return setAuthStatus("اكتب بريدك الإلكتروني في الخانة أولاً لإرسال رابط استعادة كلمة المرور.");
-  }
+  if (!email) return setAuthStatus("اكتب بريدك الإلكتروني في الخانة أولاً لإرسال رابط استعادة كلمة المرور.");
   try {
     await sendPasswordResetEmail(auth, email);
     setAuthStatus("تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني ✓", true);
@@ -140,8 +134,7 @@ $("forgotPassBtn").addEventListener("click", async () => {
   }
 });
 
-// الدخول الفرعي بحساب Google
-$("loginBtn").addEventListener("click", async () => {
+$("loginBtn")?.addEventListener("click", async () => {
   setAuthStatus("جارٍ الاتصال بحساب Google...");
   try {
     await signInWithPopup(auth, googleProvider);
@@ -151,8 +144,7 @@ $("loginBtn").addEventListener("click", async () => {
   }
 });
 
-// أزرار شاشة التحقق من البريد
-$("checkVerifyBtn").addEventListener("click", async () => {
+$("checkVerifyBtn")?.addEventListener("click", async () => {
   if (!auth.currentUser) return;
   setAuthStatus("جارٍ التحقق من حالة التفعيل...");
   await auth.currentUser.reload();
@@ -160,11 +152,11 @@ $("checkVerifyBtn").addEventListener("click", async () => {
     setAuthStatus("");
     enterApp(auth.currentUser);
   } else {
-    setAuthStatus("لم يتم التفعيل بعد. افتح بريدك (وتأكد من مجلد الرسائل غير المرغوب فيها Spam) واضغط الرابط.");
+    setAuthStatus("لم يتم التفعيل بعد. افتح بريدك (وتأكد من مجلد Spam) واضغط الرابط.");
   }
 });
 
-$("resendVerifyBtn").addEventListener("click", async () => {
+$("resendVerifyBtn")?.addEventListener("click", async () => {
   if (!auth.currentUser) return;
   try {
     await sendEmailVerification(auth.currentUser);
@@ -180,16 +172,15 @@ const handleLogout = async () => {
   await signOut(auth);
 };
 
-$("logoutBtn").addEventListener("click", handleLogout);
-$("settingsLogoutBtn").addEventListener("click", handleLogout);
-$("verifyLogoutBtn").addEventListener("click", handleLogout);
+$("logoutBtn")?.addEventListener("click", handleLogout);
+$("settingsLogoutBtn")?.addEventListener("click", handleLogout);
+$("verifyLogoutBtn")?.addEventListener("click", handleLogout);
 
-// الوضع الليلي والنهاري
 const savedTheme = localStorage.getItem("ram_theme") || "dark";
 document.documentElement.setAttribute("data-theme", savedTheme);
-$("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+if ($("themeToggle")) $("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
 
-$("themeToggle").addEventListener("click", () => {
+$("themeToggle")?.addEventListener("click", () => {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
   localStorage.setItem("ram_theme", next);
@@ -208,69 +199,22 @@ onAuthStateChanged(auth, (user) => {
   state.user = user;
   if (!user) {
     $("authScreen").hidden = false;
-    $("authFormContainer").hidden = false;
-    $("verifyEmailBox").hidden = true;
+    if ($("authFormContainer")) $("authFormContainer").hidden = false;
+    if ($("verifyEmailBox")) $("verifyEmailBox").hidden = true;
     $("app").hidden = true;
     return;
   }
 
-  // التحقق من تفعيل البريد الإلكتروني (حسابات Google مفعلة تلقائياً)
   if (!user.emailVerified) {
     $("authScreen").hidden = false;
-    $("authFormContainer").hidden = true;
-    $("verifyEmailBox").hidden = false;
-    $("verifyEmailAddr").textContent = user.email;
+    if ($("authFormContainer")) $("authFormContainer").hidden = true;
+    if ($("verifyEmailBox")) $("verifyEmailBox").hidden = false;
+    if ($("verifyEmailAddr")) $("verifyEmailAddr").textContent = user.email;
     $("app").hidden = true;
     return;
   }
 
   enterApp(user);
-});
-
-
-// ==================== 1. تسجيل الدخول والمظهر ====================
-$("loginBtn").addEventListener("click", async () => {
-  $("loginStatus").textContent = "جارٍ تسجيل الدخول...";
-  try {
-    await signInWithPopup(auth, googleProvider);
-    $("loginStatus").textContent = "";
-  } catch (error) {
-    $("loginStatus").textContent = "تعذر تسجيل الدخول: " + error.message;
-  }
-});
-
-const handleLogout = async () => {
-  unsubscribers.forEach((unsub) => unsub());
-  unsubscribers = [];
-  await signOut(auth);
-};
-
-$("logoutBtn").addEventListener("click", handleLogout);
-$("settingsLogoutBtn").addEventListener("click", handleLogout);
-
-const savedTheme = localStorage.getItem("ram_theme") || "dark";
-document.documentElement.setAttribute("data-theme", savedTheme);
-$("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
-
-$("themeToggle").addEventListener("click", () => {
-  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem("ram_theme", next);
-  $("themeToggle").textContent = next === "dark" ? "☀️" : "🌙";
-});
-
-onAuthStateChanged(auth, (user) => {
-  state.user = user;
-  if (user) {
-    $("authScreen").hidden = true;
-    $("app").hidden = false;
-    $("welcomeUser").textContent = `مرحباً ${user.displayName || "بك"} في`;
-    $("userEmailLabel").textContent = `الحساب النشط: ${user.email}`;
-    startRealtimeSync();
-  } else {
-    $("authScreen").hidden = false;
-    $("app").hidden = true;
-  }
 });
 
 // ==================== 2. المزامنة اللحظية مع Firestore ====================
@@ -315,7 +259,7 @@ document.addEventListener("click", (e) => {
   if (navTarget) navigateTo(navTarget.dataset.page);
 });
 
-// ==================== 4. عرض لوحة التحكم ====================
+// ==================== 4. لوحة التحكم ====================
 function renderAll() {
   renderDashboard();
   renderPhonesList();
@@ -325,7 +269,6 @@ function renderAll() {
 }
 
 function renderDashboard() {
-  const totalPhones = state.devices.length;
   let availableParts = 0;
   const boxes = new Set();
 
@@ -339,7 +282,7 @@ function renderDashboard() {
 
   const todaySales = state.logs.filter((l) => l.type === "sale" && isToday(l.createdAt)).length;
 
-  $("totalPhones").textContent = totalPhones;
+  $("totalPhones").textContent = state.devices.length;
   $("totalParts").textContent = availableParts;
   $("todaySales").textContent = todaySales;
   $("totalBoxes").textContent = boxes.size;
@@ -362,7 +305,7 @@ function renderDashboard() {
     .join("");
 }
 
-// ==================== 5. شاشة إضافة هاتف جديد ====================
+// ==================== 5. إضافة هاتف جديد ====================
 function getAllCatalogParts() {
   return [...DEFAULT_PARTS, ...state.customParts];
 }
@@ -385,11 +328,11 @@ function initAddPhoneForm() {
   renderDraftParts();
 }
 
-$("boxPrefix").addEventListener("input", (e) => {
+$("boxPrefix")?.addEventListener("input", (e) => {
   $("boxCode").value = generateNextBoxCode(e.target.value, state.devices);
 });
 
-$("autoFetchImgBtn").addEventListener("click", async () => {
+$("autoFetchImgBtn")?.addEventListener("click", async () => {
   const model = $("phoneModel").value.trim();
   if (!model) return alert("اكتب اسم الهاتف أولاً");
   $("imgFetchStatus").textContent = "جارٍ البحث عن صورة الهاتف...";
@@ -402,13 +345,13 @@ $("autoFetchImgBtn").addEventListener("click", async () => {
   }
 });
 
-$("googleImgBtn").addEventListener("click", () => {
+$("googleImgBtn")?.addEventListener("click", () => {
   const model = $("phoneModel").value.trim();
   if (!model) return alert("اكتب اسم الهاتف أولاً");
   window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(model + " phone")}`, "_blank");
 });
 
-$("cameraInput").addEventListener("change", async (e) => {
+$("cameraInput")?.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   $("imgFetchStatus").textContent = "جارٍ ضغط الصورة...";
@@ -417,7 +360,7 @@ $("cameraInput").addEventListener("change", async (e) => {
   $("imgFetchStatus").textContent = "تم تجهيز الصورة المضغوطة ✓";
 });
 
-$("removeImgBtn").addEventListener("click", () => {
+$("removeImgBtn")?.addEventListener("click", () => {
   state.draftImage = "";
   $("imgPreviewWrap").hidden = true;
   $("cameraInput").value = "";
@@ -457,24 +400,23 @@ function renderDraftParts() {
     .join("");
 }
 
-$("draftPartsGrid").addEventListener("click", (e) => {
+$("draftPartsGrid")?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-draft-status]");
   if (!btn) return;
-  const idx = Number(btn.dataset.draftStatus);
-  state.draftParts[idx].status = btn.dataset.status;
+  state.draftParts[Number(btn.dataset.draftStatus)].status = btn.dataset.status;
   renderDraftParts();
 });
 
-$("draftPartsGrid").addEventListener("change", (e) => {
+$("draftPartsGrid")?.addEventListener("change", (e) => {
   const sel = e.target.closest("[data-draft-quality]");
   if (!sel) return;
   state.draftParts[Number(sel.dataset.draftQuality)].quality = sel.value;
 });
 
-$("addCustomPartBtn").addEventListener("click", async () => {
+$("addCustomPartBtn")?.addEventListener("click", async () => {
   const name = prompt("اكتب اسم القطعة الجديدة (مثلاً: قلم S-Pen أو فلاتة لاسلكي):");
   if (!name || !name.trim()) return;
-  const saveGlobal = confirm("هل تريد حفظ هذه القطعة في القائمة العامة للمحل لتظهر في كل الهواتف القادمة؟\n(اضغط موافق للقائمة العامة، أو إلغاء لهذا الهاتف فقط)");
+  const saveGlobal = confirm("هل تريد حفظ هذه القطعة في القائمة العامة للمحل لتظهر في كل الهواتف القادمة؟");
 
   state.draftParts.push({
     id: "custom_" + Date.now(),
@@ -485,12 +427,10 @@ $("addCustomPartBtn").addEventListener("click", async () => {
   });
   renderDraftParts();
 
-  if (saveGlobal) {
-    await addGlobalPart(name.trim(), "🔩");
-  }
+  if (saveGlobal) await addGlobalPart(name.trim(), "🔩");
 });
 
-$("addPhoneForm").addEventListener("submit", async (e) => {
+$("addPhoneForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("savePhoneBtn");
   btn.disabled = true;
@@ -516,7 +456,7 @@ $("addPhoneForm").addEventListener("submit", async (e) => {
   }
 });
 
-// ==================== 6. قائمة الهواتف ونافذة التفاصيل والبيع ====================
+// ==================== 6. قائمة الهواتف والتفاصيل والبيع ====================
 function buildDeviceCardHtml(dev) {
   const availCount = (dev.parts || []).filter((p) => p.status === "available").length;
   const thumb = dev.image ? `<img src="${escapeHtml(dev.image)}" alt="">` : "📱";
@@ -561,7 +501,7 @@ function openDeviceModal(deviceId) {
           (p, idx) => `
           <div class="part-card">
             <div class="part-card-top">
-              <span class="part-name">${escapeHtml(p.icon || "🔩")} ${escapeHtml(p.name)}</span>
+              <span class="part-name">${escapeHtml(p.icon \vert{}\vert{} "🔩")} ${escapeHtml(p.name)}</span>
               <span class="helper-text">${PART_QUALITIES[p.quality] || ""}</span>
             </div>
             <div class="status-pills">
@@ -589,8 +529,8 @@ function closeDeviceModal() {
   $("deviceModal").hidden = true;
 }
 
-$("closeModalBtn").addEventListener("click", closeDeviceModal);
-$("deviceModal").addEventListener("click", async (e) => {
+$("closeModalBtn")?.addEventListener("click", closeDeviceModal);
+$("deviceModal")?.addEventListener("click", async (e) => {
   if (e.target === $("deviceModal")) return closeDeviceModal();
 
   const dev = state.devices.find((d) => d.id === state.activeDeviceId);
@@ -619,8 +559,8 @@ $("deviceModal").addEventListener("click", async (e) => {
   let message = `حدّث ${userName} حالة ${part.name} في ${dev.model} (${dev.boxCode}) إلى ${PART_STATUSES[newStatus].label}`;
 
   if (newStatus === "sold") {
-    const priceInput = prompt(`تم تحديد "${part.name}" كـ مباعة.\nأدخل سعر البيع (اختياري، اتركه فارغاً أو 0 إذا لا تريد التسجيل):`, "");
-    if (priceInput === null) return; // تراجع
+    const priceInput = prompt(`تم تحديد "${part.name}" كـ مباعة.\nأدخل سعر البيع (اختياري):`, "");
+    if (priceInput === null) return;
     price = Number(priceInput) || 0;
     logType = "sale";
     message = `باع ${userName} ${part.name} من ${dev.model} (${dev.boxCode})`;
@@ -630,7 +570,7 @@ $("deviceModal").addEventListener("click", async (e) => {
   await updateDeviceParts(dev, updatedParts, { type: logType, message, partName: part.name, price }, state.user);
 });
 
-// ==================== 7. صفحة القطع المتوفرة + العلب + البحث + المبيعات ====================
+// ==================== 7. القطع + العلب + البحث + المبيعات ====================
 function renderPartsPage() {
   const catalog = getAllCatalogParts();
   $("partsFilterChips").innerHTML =
@@ -670,7 +610,7 @@ function renderPartsPage() {
     : `<div class="empty-state"><span>🔧</span><p>لا توجد قطع سليمة مطابقة حالياً.</p></div>`;
 }
 
-$("partsFilterChips").addEventListener("click", (e) => {
+$("partsFilterChips")?.addEventListener("click", (e) => {
   const chip = e.target.closest("[data-part-chip]");
   if (!chip) return;
   state.selectedPartFilter = chip.dataset.partChip;
@@ -699,9 +639,7 @@ function renderBoxesPage() {
           <h3>📦 العلبة ${escapeHtml(box)}</h3>
           <span class="box-badge">${groups[box].length} جهاز</span>
         </div>
-        <div class="cards-list">
-          ${groups[box].map(buildDeviceCardHtml).join("")}
-        </div>
+        <div class="cards-list">${groups[box].map(buildDeviceCardHtml).join("")}</div>
       </section>`
     )
     .join("");
@@ -712,130 +650,4 @@ function renderSearchResults() {
   const onlyAvail = $("onlyAvailableCheck").checked;
 
   if (!q) {
-    $("searchResults").innerHTML = `<div class="empty-state"><span>🔍</span><p>اكتب اسم الموديل أو القطعة (مثلاً: شاشة A52 أو B1)</p></div>`;
-    return;
-  }
-
-  const tokens = q.split(/\s+/);
-  const matches = [];
-
-  state.devices.forEach((dev) => {
-    const devText = `${dev.model} ${dev.boxCode} ${dev.notes || ""}`.toLowerCase();
-    const matchingParts = (dev.parts || []).filter((p) => {
-      if (onlyAvail && p.status !== "available") return false;
-      const combined = `${devText} ${p.name}`.toLowerCase();
-      return tokens.every((t) => combined.includes(t));
-    });
-
-    if (matchingParts.length) {
-      matches.push({ dev, parts: matchingParts });
-    } else if (!onlyAvail && tokens.every((t) => devText.includes(t))) {
-      matches.push({ dev, parts: [] });
-    }
-  });
-
-  $("searchResults").innerHTML = matches.length
-    ? matches
-        .map(
-          ({ dev, parts }) => `
-          <article class="device-card" data-open-device="${dev.id}">
-            <div class="device-thumb">${dev.image ? `<img src="${escapeHtml(dev.image)}">` : "📱"}</div>
-            <div class="device-info">
-              <div class="device-title-row">
-                <h4>${escapeHtml(dev.model)}</h4>
-                <span class="box-badge">${escapeHtml(dev.boxCode)}</span>
-              </div>
-              <p class="device-meta">${parts.length ? "المطابق: " + parts.map((p) => `${PART_STATUSES[p.status]?.icon || ""} ${p.name}`).join("، ") : "مطابق للموديل"}</p>
-            </div>
-          </article>`
-        )
-        .join("")
-    : `<div class="empty-state"><span>🔍</span><p>لا توجد نتائج مطابقة لـ "${escapeHtml(q)}".</p></div>`;
-}
-
-$("smartSearchInput").addEventListener("input", renderSearchResults);
-$("onlyAvailableCheck").addEventListener("change", renderSearchResults);
-
-function renderSalesPage() {
-  const sales = state.logs.filter((l) => l.type === "sale");
-  const totalSum = sales.reduce((acc, s) => acc + (Number(s.price) || 0), 0);
-
-  $("salesCountTotal").textContent = sales.length;
-  $("salesSumTotal").textContent = totalSum.toLocaleString("en-US");
-
-  $("allLogsList").innerHTML = state.logs.length
-    ? state.logs
-        .map(
-          (l) => `
-          <div class="log-item">
-            <span>${escapeHtml(l.message)}${l.price ? ` — <strong>${l.price}</strong>` : ""}</span>
-            <span class="log-time">${formatTime(l.createdAt)}</span>
-          </div>`
-        )
-        .join("")
-    : `<div class="empty-state"><span>💵</span><p>لا توجد عمليات مسجلة بعد.</p></div>`;
-}
-
-// ==================== 8. الإعدادات والنسخ الاحتياطي ====================
-$("addGlobalPartSettingsBtn").addEventListener("click", async () => {
-  const name = prompt("اكتب اسم القطعة الجديدة لإضافتها لقائمة المحل:");
-  if (!name || !name.trim()) return;
-  await addGlobalPart(name.trim(), "🔩");
-  alert("تمت إضافة القطعة للقائمة العامة بنجاح ✓");
-});
-
-$("exportJsonBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ devices: state.devices, logs: state.logs }, null, 2)], { type: "application/json" });
-  downloadFile(blob, `RAM-Backup-${new Date().toISOString().slice(0, 10)}.json`);
-});
-
-$("exportCsvBtn").addEventListener("click", () => {
-  const rows = [["الكود", "الموديل", "القطعة", "الحالة", "الجودة", "الملاحظات"]];
-  state.devices.forEach((dev) => {
-    (dev.parts || []).forEach((p) => {
-      rows.push([dev.boxCode, dev.model, p.name, PART_STATUSES[p.status]?.label || p.status, PART_QUALITIES[p.quality] || "", dev.notes || ""]);
-    });
-  });
-  const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-  downloadFile(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `RAM-Inventory-${new Date().toISOString().slice(0, 10)}.csv`);
-});
-
-function downloadFile(blob, filename) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-// ==================== 9. تشغيل PWA وتثبيت التطبيق ====================
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js")
-      .catch((err) => console.error("SW registration failed:", err));
-  });
-}
-
-let deferredPrompt = null;
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-
-  // إظهار زر التثبيت داخل صفحة الإعدادات تلقائياً
-  if (!$("installPwaBtn")) {
-    const btn = document.createElement("button");
-    btn.id = "installPwaBtn";
-    btn.className = "login-btn";
-    btn.textContent = "📲 تثبيت تطبيق RAM على الهاتف";
-    btn.addEventListener("click", async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === "accepted") btn.remove();
-      deferredPrompt = null;
-    });
-    const settingsCard = document.querySelector("#page-settings .section-card");
-    if (settingsCard) settingsCard.prepend(btn);
-  }
-});
-
+    $("searchResults
