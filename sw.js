@@ -1,9 +1,11 @@
-const CACHE_NAME = "ram-pwa-v4";
+const CACHE_NAME = "ram-pwa-v7";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
   "./css/style.css",
   "./js/app.js",
   "./js/db.js",
@@ -11,7 +13,6 @@ const APP_SHELL = [
   "./js/parts-catalog.js"
 ];
 
-// تثبيت الـ Service Worker وتخزين ملفات الواجهة الأساسية
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
@@ -19,7 +20,6 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
-// حذف النسخ القديمة من الكاش عند تحديث التطبيق
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -29,22 +29,44 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// معالجة الطلبات: الإنترنت أولاً، ثم الكاش عند انقطاع الاتصال
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-
   const url = new URL(event.request.url);
 
-  // نترك طلبات Firebase و Google تتعامل مع الشبكة والمزامنة بنفسها
-  if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        const clone = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return networkResponse;
+  // 1. تخزين مكتبات Firebase والخطوط محلياً (الكاش أولاً) ليعمل التطبيق أوفلاين عند الفتح
+  if (
+    url.hostname === "www.gstatic.com" ||
+    url.hostname === "fonts.googleapis.com" ||
+    url.hostname === "fonts.gstatic.com"
+  ) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          return res;
+        });
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
-  );
+    );
+    return;
+  }
+
+  // 2. ملفات التطبيق المحلية: الإنترنت أولاً ثم الكاش فوراً عند انقطاع الاتصال
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          return res;
+        })
+        .catch(() =>
+          caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+            if (cached) return cached;
+            if (event.request.mode === "navigate") return caches.match("./index.html");
+          })
+        )
+    );
+  }
 });
